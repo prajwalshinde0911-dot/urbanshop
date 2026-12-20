@@ -1,11 +1,33 @@
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+import uuid
 from collections import Counter
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from pydantic import BaseModel
 from database import supabase
 from auth_helper import verify_admin
 from activity import log_activity
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+BUCKET = "product-images"
+ALLOWED_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+MAX_SIZE = 5 * 1024 * 1024
+
+
+@router.post("/upload")
+async def upload_image(file: UploadFile = File(...), admin=Depends(verify_admin)):
+    ext = ALLOWED_TYPES.get(file.content_type)
+    if not ext:
+        raise HTTPException(status_code=400, detail="Only JPG, PNG or WEBP images are allowed")
+    content = await file.read()
+    if len(content) > MAX_SIZE:
+        raise HTTPException(status_code=400, detail="Image must be under 5 MB")
+    path = f"{uuid.uuid4().hex}.{ext}"
+    try:
+        supabase.storage.from_(BUCKET).upload(path, content, {"content-type": file.content_type})
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Upload failed: {e}")
+    url = supabase.storage.from_(BUCKET).get_public_url(path)
+    return {"url": url.rstrip("?")}
 
 
 @router.get("/analytics-summary")
@@ -74,7 +96,16 @@ def all_products(admin=Depends(verify_admin)):
 
 @router.get("/users")
 def get_all_users(admin=Depends(verify_admin)):
-    return supabase.table("profiles").select("*").order("created_at", desc=True).execute().data
+    profiles = supabase.table("profiles").select("*").order("created_at", desc=True).execute().data
+    emails = {}
+    try:
+        for u in supabase.auth.admin.list_users():
+            emails[u.id] = u.email
+    except Exception as e:
+        print("Could not load emails:", e)
+    for p in profiles:
+        p["email"] = emails.get(p["id"])
+    return profiles
 
 
 class RoleUpdate(BaseModel):

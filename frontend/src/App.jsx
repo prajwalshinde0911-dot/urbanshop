@@ -14,7 +14,12 @@ import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import NotFound from './pages/NotFound';
-import Banners from './pages/admin/Banners';
+import AdminLayout from './pages/admin/AdminLayout';
+import Dashboard from './pages/admin/Dashboard';
+import ProductsAdmin from './pages/admin/ProductsAdmin';
+import CategoriesAdmin from './pages/admin/CategoriesAdmin';
+import UsersAdmin from './pages/admin/UsersAdmin';
+import ActivityLog from './pages/admin/ActivityLog';
 import './common.css';
 
 function App() {
@@ -34,7 +39,15 @@ function App() {
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
-                <Route path="/admin/banners" element={<ProtectedRoute><Banners /></ProtectedRoute>} />
+
+                <Route path="/admin" element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="products" element={<ProductsAdmin />} />
+                  <Route path="categories" element={<CategoriesAdmin />} />
+                  <Route path="users" element={<UsersAdmin />} />
+                  <Route path="activity" element={<ActivityLog />} />
+                </Route>
+
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>
