@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Depends
 from pydantic import BaseModel
 from typing import Optional
 from database import supabase
+from auth_helper import get_current_user
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -32,3 +33,27 @@ def log_event(event: EventCreate, authorization: Optional[str] = Header(None)):
         "user_id": user_id,
     }).execute()
     return {"message": "Event logged"}
+
+
+@router.get("/my-clicks")
+def my_clicks(user=Depends(get_current_user)):
+    events = (
+        supabase.table("analytics_events")
+        .select("product_id,created_at")
+        .eq("user_id", user.id)
+        .eq("event_type", "reseller_click")
+        .order("created_at", desc=True)
+        .limit(50)
+        .execute()
+        .data
+    )
+    ids = list({e["product_id"] for e in events if e["product_id"]})
+    products = {}
+    if ids:
+        rows = supabase.table("products").select("id,title,images,price").in_("id", ids).execute().data
+        products = {p["id"]: p for p in rows}
+    return [
+        {"clicked_at": e["created_at"], "product": products[e["product_id"]]}
+        for e in events
+        if e["product_id"] in products
+    ]

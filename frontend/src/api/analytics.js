@@ -10,3 +10,5 @@ export const logEvent = async (eventType, productId = null) => {
     console.error('Failed to log event:', err);
   }
 };
+
+export const getMyClicks = async () => (await apiClient.get('/analytics/my-clicks')).data;
